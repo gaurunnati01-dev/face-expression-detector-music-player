@@ -1,0 +1,593 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Aura — Mood-Based Music Player</title>
+  
+  <!-- Apple SF Pro Font & Clean Typography -->
+  <link rel="preconnect" href="https://fonts.cdnfonts.com">
+  <link href="https://fonts.cdnfonts.com/css/sf-pro-display" rel="stylesheet">
+  
+  <link rel="stylesheet" href="/styles/app.css">
+
+  <!-- MediaPipe Hands — for prayer/Namaste gesture detection (free, browser-based) -->
+  <script src="https://cdn.jsdelivr.net/npm/@mediapipe/hands@0.4.1646424915/hands.js" crossorigin="anonymous"></script>
+</head>
+<body data-mood="<%= initialMood %>">
+  <!-- Subtle Ambient Mood Lighting -->
+  <div id="moodAura" class="mood-aura"></div>
+
+  <div class="app-layout">
+    <!-- LEFT SIDEBAR -->
+    <aside class="sidebar">
+      <div class="sidebar-top">
+        <a href="/" class="brand-link" aria-label="Aura Music Home">
+          <svg class="brand-logo-crest" width="32" height="32" viewBox="0 0 36 36" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <defs>
+              <linearGradient id="auraCrestGrad" x1="2" y1="2" x2="34" y2="34" gradientUnits="userSpaceOnUse">
+                <stop offset="0%" stop-color="var(--mood-accent, #06b6d4)"/>
+                <stop offset="100%" stop-color="#3b82f6"/>
+              </linearGradient>
+            </defs>
+            <rect x="2" y="2" width="32" height="32" rx="9" fill="url(#auraCrestGrad)" fill-opacity="0.14" stroke="url(#auraCrestGrad)" stroke-width="1.6"/>
+            <path d="M9 25L18 8L27 25" stroke="url(#auraCrestGrad)" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
+            <path d="M12.5 19H23.5" stroke="url(#auraCrestGrad)" stroke-width="2.2" stroke-linecap="round"/>
+            <circle cx="18" cy="14.8" r="2.2" fill="url(#auraCrestGrad)"/>
+            <path d="M6 18H8M28 18H30" stroke="url(#auraCrestGrad)" stroke-width="2" stroke-linecap="round"/>
+          </svg>
+          <span class="brand-title">AURA <span class="brand-light">SYNC</span></span>
+        </a>
+      </div>
+
+      <nav class="sidebar-menu">
+        <div class="menu-heading">DISCOVER</div>
+        <button class="nav-item active" id="navDiscover" data-view="discover">
+          <span class="nav-icon">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>
+          </span>
+          <span>Home &amp; Explore</span>
+        </button>
+        <button class="nav-item" id="navCamera" data-view="camera">
+          <span class="nav-icon">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>
+          </span>
+          <span>Mood Scanner</span>
+          <span class="nav-badge" id="camNavBadge">Ready</span>
+        </button>
+        <button class="nav-item" id="navFavorites" data-view="favorites">
+          <span class="nav-icon">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/></svg>
+          </span>
+          <span>Liked Songs</span>
+        </button>
+        <button class="nav-item" id="navAnalytics" data-view="analytics">
+          <span class="nav-icon">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg>
+          </span>
+          <span>Mood Insights</span>
+        </button>
+      </nav>
+
+      <!-- Quick Mood Selection -->
+      <div class="sidebar-section">
+        <div class="menu-heading">HOW ARE YOU FEELING?</div>
+        <div class="mood-pill-list">
+          <button class="sidebar-mood-btn <%= initialMood === 'happy' ? 'active' : '' %>" data-mood="happy">
+            <svg class="mood-btn-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M8 14s1.5 2 4 2 4-2 4-2"/><line x1="9" y1="9" x2="9.01" y2="9"/><line x1="15" y1="9" x2="15.01" y2="9"/></svg>
+            <span>Happy</span>
+          </button>
+          <button class="sidebar-mood-btn <%= initialMood === 'sad' ? 'active' : '' %>" data-mood="sad">
+            <svg class="mood-btn-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M16 16s-1.5-2-4-2-4 2-4 2"/><line x1="9" y1="9" x2="9.01" y2="9"/><line x1="15" y1="9" x2="15.01" y2="9"/></svg>
+            <span>Melancholy</span>
+          </button>
+          <button class="sidebar-mood-btn <%= initialMood === 'neutral' ? 'active' : '' %>" data-mood="neutral">
+            <svg class="mood-btn-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12h20M7 8h10M9 16h6"/></svg>
+            <span>Chill &amp; Relaxed</span>
+          </button>
+          <button class="sidebar-mood-btn <%= initialMood === 'surprised' ? 'active' : '' %>" data-mood="surprised">
+            <svg class="mood-btn-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
+            <span>Energetic Party</span>
+          </button>
+          <button class="sidebar-mood-btn <%= initialMood === 'angry' ? 'active' : '' %>" data-mood="angry">
+            <svg class="mood-btn-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.072-2.143-.224-4.054 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.153.433-2.294 1-3a2.5 2.5 0 0 0 2.5 2.5z"/></svg>
+            <span>Intense &amp; Pumped</span>
+          </button>
+          <button class="sidebar-mood-btn <%= initialMood === 'devotional' ? 'active' : '' %>" data-mood="devotional">
+            <svg class="mood-btn-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2a4 4 0 0 0-4 4c0 3 4 7 4 7s4-4 4-7a4 4 0 0 0-4-4z"/><path d="M7 14l-3 4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2l-3-4"/><path d="M10 18h4"/></svg>
+            <span>Devotional</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Account Footer -->
+      <div class="sidebar-bottom">
+        <% if (user) { %>
+          <div class="user-card">
+            <span class="user-avatar">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+            </span>
+            <div class="user-details">
+              <span class="user-username"><%= user.username %></span>
+              <span class="user-sub">Free Account</span>
+            </div>
+            <a href="/auth/logout" class="icon-btn-ghost" title="Sign Out">⎋</a>
+          </div>
+        <% } else { %>
+          <div class="guest-card">
+            <p>Save your liked songs and customized mood stations.</p>
+            <div class="guest-actions">
+              <a href="/auth/login" class="btn btn-sm btn-ghost">Sign In</a>
+              <a href="/auth/guest" class="btn btn-sm btn-primary">Try as Guest</a>
+            </div>
+          </div>
+        <% } %>
+      </div>
+    </aside>
+
+    <!-- MAIN VIEW -->
+    <main class="main-content">
+      <!-- TOP NAVIGATION BAR -->
+      <header class="navbar">
+        <div class="navbar-left">
+          <!-- Current Mood Pill -->
+          <div class="mood-pill-status" id="currentMoodIndicator">
+            <span class="live-dot"></span>
+            <span>Mood: <strong id="moodNameLabel"><%= initialMood.toUpperCase() %></strong></span>
+            <span class="confidence-tag" id="confidenceValue">--%</span>
+          </div>
+
+          <!-- Auto Mood Sync Toggle -->
+          <label class="auto-sync-switch" title="When ON, music adapts automatically when your expression shifts">
+            <input type="checkbox" id="autoSyncToggle" checked>
+            <span class="switch-track"></span>
+            <span class="switch-title">Sync music to mood</span>
+          </label>
+        </div>
+
+        <div class="navbar-right">
+          <button class="btn btn-ghost-border" id="btnToggleCameraView">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>
+            <span id="camBtnLabel">Open Camera</span>
+          </button>
+          <button class="btn btn-ghost-border" id="btnToggleDJ">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+            <span>Music Companion</span>
+            <span class="notification-dot" id="djNotificationDot">1</span>
+          </button>
+        </div>
+      </header>
+
+      <!-- SCROLLABLE PAGE BODY -->
+      <div class="scroll-body" id="mainScrollBody">
+
+        <!-- MOOD CAMERA SCANNER (CLEAN & STREAMLINED) -->
+        <section class="camera-card glass-panel" id="cameraDeck" style="display: none;">
+          <div class="camera-card-header">
+            <div class="camera-title-wrap">
+              <span class="camera-live-pulse"></span>
+              <h3>Camera Mood Scanner</h3>
+            </div>
+            <div class="camera-header-actions">
+              <span class="camera-status-text" id="detectorStatus">Ready to scan</span>
+              <button class="btn btn-sm btn-primary" id="btnStartCam">Turn On Camera</button>
+              <button class="icon-btn-close" id="btnCloseCameraDeck">✕</button>
+            </div>
+          </div>
+
+          <div class="camera-card-body">
+            <div class="camera-preview-box">
+              <video id="webcamVideo" autoplay muted playsinline></video>
+              <canvas id="faceCanvas"></canvas>
+              <!-- Gesture skeleton overlay (MediaPipe Hands draws here) -->
+              <canvas id="gestureCanvas"></canvas>
+
+              <!-- Prayer gesture status banner -->
+              <div id="gestureStatus" style="display:none;position:absolute;bottom:12px;left:50%;transform:translateX(-50%);background:linear-gradient(135deg, #f59e0b, #d97706);color:#000;font-weight:700;font-size:0.85rem;padding:7px 18px;border-radius:20px;white-space:nowrap;z-index:20;box-shadow:0 4px 15px rgba(245,158,11,0.4);border:1px solid rgba(255,255,255,0.4);"></div>
+              
+              <div class="camera-blank-state" id="cameraPlaceholder">
+                <div class="blank-icon">
+                  <svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" style="opacity: 0.7;"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>
+                </div>
+                <h4>Camera is turned off</h4>
+                <p>Turn on the camera to let Aura detect your expression and recommend matching songs.</p>
+                <p style="margin-top:8px;font-size:0.78rem;color:var(--text-dim);">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="vertical-align:middle;margin-right:3px;"><path d="M12 2a4 4 0 0 0-4 4c0 3 4 7 4 7s4-4 4-7a4 4 0 0 0-4-4z"/><path d="M7 14l-3 4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2l-3-4"/><path d="M10 18h4"/></svg>
+                  <strong>Tip:</strong> Join your hands in prayer (Namaste) to trigger devotional music!
+                </p>
+              </div>
+            </div>
+
+            <div class="camera-analysis-box">
+              <h4>Current Expression Breakdown</h4>
+              <div class="meter-list">
+                <div class="meter-row" data-emotion="happy">
+                  <div class="meter-meta">
+                    <span style="display:inline-flex;align-items:center;gap:6px;">
+                      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M8 14s1.5 2 4 2 4-2 4-2"/><line x1="9" y1="9" x2="9.01" y2="9"/><line x1="15" y1="9" x2="15.01" y2="9"/></svg>
+                      Happy
+                    </span>
+                    <strong id="val-happy">0%</strong>
+                  </div>
+                  <div class="meter-bar"><div class="meter-progress" id="bar-happy" style="width: 0%"></div></div>
+                </div>
+
+                <div class="meter-row" data-emotion="sad">
+                  <div class="meter-meta">
+                    <span style="display:inline-flex;align-items:center;gap:6px;">
+                      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M16 16s-1.5-2-4-2-4 2-4 2"/><line x1="9" y1="9" x2="9.01" y2="9"/><line x1="15" y1="9" x2="15.01" y2="9"/></svg>
+                      Melancholy
+                    </span>
+                    <strong id="val-sad">0%</strong>
+                  </div>
+                  <div class="meter-bar"><div class="meter-progress" id="bar-sad" style="width: 0%"></div></div>
+                </div>
+
+                <div class="meter-row" data-emotion="neutral">
+                  <div class="meter-meta">
+                    <span style="display:inline-flex;align-items:center;gap:6px;">
+                      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 12h20M7 8h10M9 16h6"/></svg>
+                      Chill / Calm
+                    </span>
+                    <strong id="val-neutral">0%</strong>
+                  </div>
+                  <div class="meter-bar"><div class="meter-progress" id="bar-neutral" style="width: 0%"></div></div>
+                </div>
+
+                <div class="meter-row" data-emotion="surprised">
+                  <div class="meter-meta">
+                    <span style="display:inline-flex;align-items:center;gap:6px;">
+                      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
+                      Energetic
+                    </span>
+                    <strong id="val-surprised">0%</strong>
+                  </div>
+                  <div class="meter-bar"><div class="meter-progress" id="bar-surprised" style="width: 0%"></div></div>
+                </div>
+
+                <div class="meter-row" data-emotion="angry">
+                  <div class="meter-meta">
+                    <span style="display:inline-flex;align-items:center;gap:6px;">
+                      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.072-2.143-.224-4.054 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.153.433-2.294 1-3a2.5 2.5 0 0 0 2.5 2.5z"/></svg>
+                      Intense / Pumped
+                    </span>
+                    <strong id="val-angry">0%</strong>
+                  </div>
+                  <div class="meter-bar"><div class="meter-progress" id="bar-angry" style="width: 0%"></div></div>
+                </div>
+
+                <!-- Devotional — triggered by Namaste/prayer hand gesture -->
+                <div class="meter-row" data-emotion="devotional" style="border-top:1px solid rgba(255,255,255,0.08);margin-top:8px;padding-top:8px;">
+                  <div class="meter-meta">
+                    <span style="display:inline-flex;align-items:center;gap:6px;">
+                      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2a4 4 0 0 0-4 4c0 3 4 7 4 7s4-4 4-7a4 4 0 0 0-4-4z"/><path d="M7 14l-3 4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2l-3-4"/><path d="M10 18h4"/></svg>
+                      Devotional
+                    </span>
+                    <strong id="val-devotional">—</strong>
+                  </div>
+                  <div class="meter-bar"><div class="meter-progress" id="bar-devotional" style="width:0%;background:var(--mood-accent);"></div></div>
+                </div>
+              </div>
+
+              <div class="camera-privacy-note">
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="vertical-align:middle;margin-right:2px;"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+                <strong>Privacy note:</strong> Face &amp; gesture processing runs 100% locally on your computer. Video frames are never recorded or uploaded.
+                <br><span style="margin-top:4px;display:block;"><strong>Namaste gesture:</strong> Join both hands in prayer position to activate devotional music automatically.</span>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- HERO: NOW PLAYING BANNER -->
+        <section class="hero-now-playing glass-panel">
+          <div class="hero-cover-container">
+            <img id="heroCoverArt" src="<%= (initialSongs[0] || catalog[0] || {}).cover || '' %>" alt="Cover Art" class="hero-cover-img">
+          </div>
+
+          <div class="hero-details">
+            <div class="hero-badges">
+              <span class="genre-pill" id="heroVibeTag"><%= (initialSongs[0] || catalog[0] || {}).vibeTag || 'Aura Music' %></span>
+              <span class="mood-badge" id="heroMoodTag"><%= initialMood %></span>
+            </div>
+
+            <h1 class="hero-track-title" id="heroTitle"><%= (initialSongs[0] || catalog[0] || {}).title || 'Welcome to Aura Music' %></h1>
+            <h2 class="hero-track-artist" id="heroArtist"><%= (initialSongs[0] || catalog[0] || {}).artist || 'Aura Stream Engine' %></h2>
+
+            <!-- Humanized DJ Note -->
+            <div class="dj-note-box" id="heroDJCommentary">
+              <span class="dj-note-avatar">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>
+              </span>
+              <div class="dj-note-content">
+                <span class="dj-note-author">Playlist Note</span>
+                <p id="djCommentaryText">"Songs selected to fit your current vibe. Play whatever feels right or explore your favorite artists below."</p>
+              </div>
+            </div>
+
+            <!-- Audio Spectrum Visualizer -->
+            <div class="visualizer-bar-wrap">
+              <canvas id="visualizerCanvas" height="50"></canvas>
+            </div>
+          </div>
+        </section>
+
+        <!-- MUSIC EXPLORATION & SEARCH (UNLIMITED FREE API) -->
+        <section class="music-explore-section">
+          <div class="explore-header">
+            <div>
+              <h2 class="explore-title">Explore Music</h2>
+              <p class="explore-sub">Stream millions of full songs across Bollywood, Punjabi, Lofi, and Devotional.</p>
+            </div>
+
+            <!-- Live Search Bar -->
+            <div class="search-box">
+              <svg class="search-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+              <input type="text" id="songSearchInput" placeholder="Search any song, artist, album (e.g. Arijit Singh, Neha Kakkar, Diljit, Honey Singh)..." autocomplete="off">
+              <button class="search-clear-btn" id="btnClearSearch" style="display: none;">✕</button>
+            </div>
+          </div>
+
+          <!-- Explore Category Pills — open, genre-driven, not hardcoded artists -->
+          <div class="filter-row">
+            <span class="filter-title">EXPLORE:</span>
+            <div class="pill-scroll" id="artistFilterBar">
+              <button class="pill-btn active" data-artist="all" data-explore="trending">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.072-2.143-.224-4.054 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.153.433-2.294 1-3a2.5 2.5 0 0 0 2.5 2.5z"/></svg>
+                <span>Trending</span>
+              </button>
+              <button class="pill-btn" data-artist="bollywood" data-explore="bollywood">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="2" width="20" height="20" rx="2.18" ry="2.18"/><line x1="7" y1="2" x2="7" y2="22"/><line x1="17" y1="2" x2="17" y2="22"/><line x1="2" y1="12" x2="22" y2="12"/><line x1="2" y1="7" x2="7" y2="7"/><line x1="2" y1="17" x2="7" y2="17"/><line x1="17" y1="17" x2="22" y2="17"/><line x1="17" y1="7" x2="22" y2="7"/></svg>
+                <span>Bollywood</span>
+              </button>
+              <button class="pill-btn" data-artist="Punjabi pop bhangra" data-explore="punjabi">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="23"/><line x1="8" y1="23" x2="16" y2="23"/></svg>
+                <span>Punjabi</span>
+              </button>
+              <button class="pill-btn" data-artist="Hindi lofi chill" data-explore="lofi">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+                <span>Lofi</span>
+              </button>
+              <button class="pill-btn" data-artist="Hindi romantic love" data-explore="romantic">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/></svg>
+                <span>Romantic</span>
+              </button>
+              <button class="pill-btn" data-artist="Desi party club dance" data-explore="party">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>
+                <span>Party</span>
+              </button>
+              <button class="pill-btn" data-artist="Indian indie music" data-explore="indie">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/><path d="M9 18V5l12-2v13"/></svg>
+                <span>Indie</span>
+              </button>
+              <button class="pill-btn" data-artist="Bollywood Sufi classical" data-explore="classical">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20"/></svg>
+                <span>Sufi</span>
+              </button>
+              <button class="pill-btn" data-artist="Hindi workout gym energy" data-explore="workout">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
+                <span>Workout</span>
+              </button>
+              <button class="pill-btn" data-artist="Indian devotional bhajan" data-explore="devotional">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2a4 4 0 0 0-4 4c0 3 4 7 4 7s4-4 4-7a4 4 0 0 0-4-4z"/><path d="M7 14l-3 4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2l-3-4"/><path d="M10 18h4"/></svg>
+                <span>Devotional</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- Mood Filter Pills -->
+          <div class="filter-row" style="margin-top: 8px;">
+            <span class="filter-title">MOOD FILTER:</span>
+            <div class="pill-scroll" id="moodFilterBar">
+              <button class="pill-btn active" data-filter="all">All</button>
+              <button class="pill-btn" data-filter="happy">Happy</button>
+              <button class="pill-btn" data-filter="sad">Melancholy</button>
+              <button class="pill-btn" data-filter="neutral">Chill</button>
+              <button class="pill-btn" data-filter="surprised">Party</button>
+              <button class="pill-btn" data-filter="angry">Intense</button>
+            </div>
+          </div>
+
+          <!-- Loading Indicator -->
+          <div class="loading-spinner-wrap" id="musicLoadingSpinner" style="display: none;">
+            <div class="spinner"></div>
+            <span>Finding songs...</span>
+          </div>
+
+          <div class="song-card-grid" id="songGrid">
+            <% catalog.forEach((song) => { %>
+              <div class="song-card glass-panel" data-song-id="<%= song.id %>" data-mood="<%= song.mood || 'all' %>" data-artist="<%= song.artist %>" data-title="<%= song.title %>" data-audio="<%= song.audioUrl || '' %>">
+                <div class="card-art-box">
+                  <img src="<%= song.cover %>" alt="<%= song.title %>" class="card-art-img" loading="lazy" onerror="this.src='https://images.unsplash.com/photo-1516450360452-9312f5e86fc7?w=600&auto=format'">
+                  <button class="card-play-action" data-play-id="<%= song.id %>" title="Play Track">
+                    <span class="play-symbol">▶</span>
+                  </button>
+                  <span class="card-preview-badge">HD Song</span>
+                </div>
+                <div class="card-info-box">
+                  <h4 class="card-song-title"><%= song.title %></h4>
+                  <p class="card-song-artist"><%= song.artist %></p>
+                  <div class="card-footer-meta">
+                    <span class="card-tag"><%= song.genre || song.mood || 'Music' %></span>
+                    <button class="btn-like <%= (user && user.favorites && user.favorites.includes(song.id)) ? 'active' : '' %>" data-fav-id="<%= song.id %>" title="Like song">
+                      ♥
+                    </button>
+                  </div>
+                </div>
+              </div>
+            <% }); %>
+          </div>
+
+          <!-- Load More / Explore More Button -->
+          <div class="load-more-wrap">
+            <button class="btn btn-ghost-border" id="btnLoadMoreTracks">
+              <span>Load More Songs</span>
+            </button>
+          </div>
+        </section>
+      </div>
+    </main>
+
+    <!-- RIGHT SLIDE-OUT: MUSIC COMPANION CHAT -->
+    <aside class="chat-drawer glass-panel" id="djDrawer">
+      <div class="drawer-top">
+        <div class="drawer-title-meta">
+          <span class="online-indicator"></span>
+          <div>
+            <h4>Music Companion</h4>
+            <span class="drawer-subtitle">Chat about songs, artists, and moods</span>
+          </div>
+        </div>
+        <button class="icon-btn-close" id="btnCloseDJ">✕</button>
+      </div>
+
+      <div class="drawer-chat-body" id="djChatMessages">
+        <div class="chat-bubble bubble-companion">
+          <span class="bubble-avatar">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+          </span>
+          <div class="bubble-text">
+            <p>Hey! I'm your music companion. Tell me what kind of mood you're in, or ask for recommendations from any artist!</p>
+            <span class="bubble-time">Just now</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="drawer-quick-prompts">
+        <button class="prompt-btn" data-prompt="Play something romantic and soulful by Arijit Singh.">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="vertical-align:middle;margin-right:4px;"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/></svg>
+          <span>Arijit soulful hits</span>
+        </button>
+        <button class="prompt-btn" data-prompt="Give me high energy dance music by Neha Kakkar and Honey Singh!">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="vertical-align:middle;margin-right:4px;"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
+          <span>High energy party</span>
+        </button>
+        <button class="prompt-btn" data-prompt="I need calm acoustic beats for studying.">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="vertical-align:middle;margin-right:4px;"><path d="M2 12h20M7 8h10M9 16h6"/></svg>
+          <span>Study chill beats</span>
+        </button>
+      </div>
+
+      <form class="drawer-composer" id="djInputForm">
+        <input type="text" id="djInputText" placeholder="Ask for songs, vibes, or artists..." autocomplete="off">
+        <button type="submit" class="btn btn-primary btn-composer-send">Send</button>
+      </form>
+    </aside>
+  </div>
+
+  <!-- BOTTOM DOCK AUDIO PLAYER -->
+  <footer class="player-bottom-bar glass-panel">
+    <!-- Left: Track Details -->
+    <div class="player-left-info">
+      <img id="dockArt" src="<%= (initialSongs[0] || catalog[0] || {}).cover || '' %>" alt="Cover" class="dock-art-thumb">
+      <div class="dock-titles">
+        <div class="dock-song-name" id="dockTitle"><%= (initialSongs[0] || catalog[0] || {}).title || 'No track loaded' %></div>
+        <div class="dock-song-artist" id="dockArtist"><%= (initialSongs[0] || catalog[0] || {}).artist || '' %></div>
+      </div>
+      <button class="btn-like" id="dockFavBtn" data-fav-id="<%= (initialSongs[0] || catalog[0] || {}).id || '' %>" title="Like song">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/></svg>
+      </button>
+    </div>
+
+    <!-- Center: Playback & Scrub Bar -->
+    <div class="player-center-controls">
+      <div class="control-buttons-row">
+        <button class="btn-player-action" id="btnShuffle" title="Shuffle">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="16 3 21 3 21 8"/><line x1="4" y1="20" x2="21" y2="3"/><polyline points="21 16 21 21 16 21"/><line x1="15" y1="15" x2="21" y2="21"/><line x1="4" y1="4" x2="9" y2="9"/></svg>
+        </button>
+        <button class="btn-player-action" id="btnPrev" title="Previous Track">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="currentColor"><polygon points="19 20 9 12 19 4 19 20"/><line x1="5" y1="19" x2="5" y2="5" stroke="currentColor" stroke-width="2.5"/></svg>
+        </button>
+        <button class="btn-player-main" id="btnPlayPause" title="Play / Pause">
+          <span id="playPauseIcon">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><polygon points="5 3 19 12 5 21 5 3"/></svg>
+          </span>
+        </button>
+        <button class="btn-player-action" id="btnNext" title="Next Track">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="currentColor"><polygon points="5 4 15 12 5 20 5 4"/><line x1="19" y1="5" x2="19" y2="19" stroke="currentColor" stroke-width="2.5"/></svg>
+        </button>
+        <button class="btn-player-action" id="btnRepeat" title="Repeat Track">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="17 1 21 5 17 9"/><path d="M3 11V9a4 4 0 0 1 4-4h14"/><polyline points="7 23 3 19 7 15"/><path d="M21 13v2a4 4 0 0 1-4 4H3"/></svg>
+        </button>
+      </div>
+
+      <div class="scrub-row">
+        <span class="scrub-time" id="currentTimeLabel">0:00</span>
+        <div class="scrub-track" id="progressTrack">
+          <div class="scrub-fill" id="progressFill" style="width: 0%"></div>
+          <div class="scrub-thumb" id="progressScrubber"></div>
+        </div>
+        <span class="scrub-time" id="durationLabel">0:30</span>
+      </div>
+    </div>
+
+    <!-- Right: Volume & Options -->
+    <div class="player-right-options">
+      <button class="btn-player-action" id="btnMute" title="Mute">
+        <svg id="volumeIconSvg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg>
+      </button>
+      <input type="range" id="volumeSlider" min="0" max="1" step="0.01" value="0.8" class="volume-slider">
+    </div>
+  </footer>
+
+  <!-- MOOD INSIGHTS MODAL -->
+  <div class="modal-backdrop" id="analyticsModal">
+    <div class="modal-card glass-panel">
+      <div class="modal-header">
+        <h3 style="display:flex;align-items:center;gap:8px;">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg>
+          Your Mood &amp; Listening Insights
+        </h3>
+        <button class="icon-btn-close" id="btnCloseAnalytics">✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="stat-overview-grid">
+          <div class="stat-card">
+            <span class="stat-big-val" id="statTotalScans">0</span>
+            <span class="stat-desc">Mood Detections</span>
+          </div>
+          <div class="stat-card">
+            <span class="stat-big-val" id="statDominantMood">Happy</span>
+            <span class="stat-desc">Top Mood Today</span>
+          </div>
+          <div class="stat-card">
+            <span class="stat-big-val" id="statAccuracy">94%</span>
+            <span class="stat-desc">Confidence</span>
+          </div>
+        </div>
+
+        <h4 style="margin: 22px 0 10px; font-size: 0.9rem;">Mood Breakdown</h4>
+        <div class="analytics-bars" id="analyticsDistributionBars"></div>
+
+        <h4 style="margin: 22px 0 10px; font-size: 0.9rem;">Recent History</h4>
+        <div class="recent-scans-list" id="recentScansList">
+          <p class="empty-note">No mood scans yet. Turn on the camera to see your emotional listening journey!</p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Notification Container -->
+  <div id="toastContainer" class="toast-container"></div>
+
+  <!-- Seed data -->
+  <script>
+    window.__INITIAL_DATA__ = {
+      catalog:     <%- JSON.stringify(catalog) %>,
+      currentSong: <%- JSON.stringify(initialSongs[0] || catalog[0] || null) %>,
+      initialMood: "<%= initialMood %>",
+      user:        <%- JSON.stringify(user || null) %>
+    };
+  </script>
+
+  <!-- Libraries -->
+  <script src="/socket.io/socket.io.js"></script>
+  <script src="/vendor/face-api.min.js"></script>
+
+  <!-- Player and UI logic -->
+  <script src="/scripts/player.js"></script>
+  <script src="/scripts/detector.js"></script>
+  <script src="/scripts/gesture.detector.js"></script>
+  <script src="/scripts/dj-chat.js"></script>
+  <script src="/scripts/main.js"></script>
+</body>
+</html>
