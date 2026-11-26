@@ -16,7 +16,7 @@ async function connectDB() {
     await mongoose.connect(uri, {
       serverSelectionTimeoutMS: 3000
     });
-    console.log("MongoDB connected successfully to:", uri);
+    console.log("MongoDB connected successfully.");
   } catch (err) {
     console.warn("MongoDB connection failed or unavailable:", err.message);
     console.log("Activating In-Memory / Local Storage Fallback Mode - app is fully functional!");

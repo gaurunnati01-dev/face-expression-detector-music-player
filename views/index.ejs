@@ -124,12 +124,17 @@
         <% } %>
       </div>
     </aside>
+    <div class="sidebar-backdrop" id="sidebarBackdrop"></div>
 
     <!-- MAIN VIEW -->
     <main class="main-content">
       <!-- TOP NAVIGATION BAR -->
       <header class="navbar">
         <div class="navbar-left">
+          <button class="btn-mobile-menu" id="btnMobileMenu" aria-label="Open menu">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
+          </button>
+
           <!-- Current Mood Pill -->
           <div class="mood-pill-status" id="currentMoodIndicator">
             <span class="live-dot"></span>
@@ -152,7 +157,7 @@
           </button>
           <button class="btn btn-ghost-border" id="btnToggleDJ">
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
-            <span>Music Companion</span>
+            <span class="btn-companion-label">Music Companion</span>
             <span class="notification-dot" id="djNotificationDot">1</span>
           </button>
         </div>
@@ -571,12 +576,12 @@
 
   <!-- Seed data -->
   <script>
-    window.__INITIAL_DATA__ = {
-      catalog:     <%- JSON.stringify(catalog) %>,
-      currentSong: <%- JSON.stringify(initialSongs[0] || catalog[0] || null) %>,
-      initialMood: "<%= initialMood %>",
-      user:        <%- JSON.stringify(user || null) %>
-    };
+    window.__INITIAL_DATA__ = <%- safeJsonForScript({
+      catalog,
+      currentSong: initialSongs[0] || catalog[0] || null,
+      initialMood,
+      user: user || null
+    }) %>;
   </script>
 
   <!-- Libraries -->

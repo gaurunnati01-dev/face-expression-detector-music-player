@@ -1,11 +1,20 @@
 const express = require('express');
 const router = express.Router();
 const { optionalAuth } = require('../middleware/auth.middleware');
-const { HistoryRepository } = require('../models/history.model');
+const { sanitizeUser } = require('../models/user.model');
 const { getExploreTracks, getTracksForMood } = require('../services/music.service');
 
+function safeJsonForScript(data) {
+  return JSON.stringify(data)
+    .replace(/</g, '\\u003c')
+    .replace(/>/g, '\\u003e')
+    .replace(/&/g, '\\u0026')
+    .replace(/\u2028/g, '\\u2028')
+    .replace(/\u2029/g, '\\u2029');
+}
+
 router.get('/', optionalAuth, async (req, res) => {
-  const user = req.user || null;
+  const user = req.user ? sanitizeUser(req.user) : null;
   const initialMood = user?.preferences?.defaultMood || 'happy';
 
   // Fetch real tracks for initial render — trending Bollywood
@@ -25,7 +34,8 @@ router.get('/', optionalAuth, async (req, res) => {
     user,
     catalog,
     initialSongs,
-    initialMood
+    initialMood,
+    safeJsonForScript
   });
 });
 

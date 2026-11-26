@@ -2,21 +2,37 @@ const { Server } = require('socket.io');
 const { chatWithDJ, generateMoodDJCommentary } = require('../services/ai.service');
 const { getTracksForMood } = require('../services/music.service');
 
+const ALLOWED_MOODS = new Set([
+  'happy', 'sad', 'neutral', 'surprised', 'angry', 'fear', 'disgusted', 'devotional'
+]);
+
 function setupSocketServer(httpServer) {
+  const allowedOrigin = process.env.APP_ORIGIN || true;
   const io = new Server(httpServer, {
     cors: {
-      origin: "*",
-      methods: ["GET", "POST"]
-    }
+      origin: allowedOrigin,
+      methods: ["GET", "POST"],
+      credentials: true
+    },
+    maxHttpBufferSize: 1e5 // 100 KB max payload
   });
 
   io.on('connection', (socket) => {
     let currentMood = 'neutral';
+    let lastMsgTs = 0;
 
     // Conversational AI DJ
     socket.on('ai-message', async (message) => {
+      if (typeof message !== 'string') return;
+      const now = Date.now();
+      if (now - lastMsgTs < 800) return; // Per-socket rate guard
+      lastMsgTs = now;
+
+      const cleanMsg = message.trim().slice(0, 500);
+      if (!cleanMsg) return;
+
       try {
-        const reply = await chatWithDJ(message, currentMood);
+        const reply = await chatWithDJ(cleanMsg, currentMood);
         socket.emit('ai-message-response', {
           role: 'dj',
           content: reply,
@@ -32,13 +48,16 @@ function setupSocketServer(httpServer) {
     });
 
     // Real-time emotion update from camera detector
-    // FIX: Use iTunes-based getTracksForMood instead of local catalog with fake URLs
-    socket.on('emotion-detected', async ({ emotion, confidence }) => {
-      currentMood = emotion || 'neutral';
+    socket.on('emotion-detected', async (payload = {}) => {
+      const rawEmotion = typeof payload?.emotion === 'string' ? payload.emotion.toLowerCase() : 'neutral';
+      currentMood = ALLOWED_MOODS.has(rawEmotion) ? rawEmotion : 'neutral';
+      const confidence = Math.max(0, Math.min(1, Number(payload?.confidence) || 0.8));
+
       try {
-        const commentary = await generateMoodDJCommentary(currentMood, confidence);
-        // Use real iTunes tracks (not local Pixabay catalog)
-        const recommendations = await getTracksForMood(currentMood, 10);
+        const [commentary, recommendations] = await Promise.all([
+          generateMoodDJCommentary(currentMood, confidence),
+          getTracksForMood(currentMood, 10)
+        ]);
 
         socket.emit('dj-mood-reaction', {
           emotion: currentMood,
@@ -47,13 +66,11 @@ function setupSocketServer(httpServer) {
           recommendations
         });
       } catch (e) {
-        console.error("Socket emotion-detected error:", e);
+        console.error("Socket emotion-detected error:", e.message);
       }
     });
 
-    socket.on('disconnect', () => {
-      // client disconnected
-    });
+    socket.on('disconnect', () => {});
   });
 
   return io;

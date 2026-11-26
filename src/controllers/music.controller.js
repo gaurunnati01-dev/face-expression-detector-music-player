@@ -5,12 +5,23 @@ const { PlaylistRepository } = require('../models/playlist.model');
 const { UserRepository } = require('../models/user.model');
 const { generateMoodDJCommentary } = require('../services/ai.service');
 
+const ALLOWED_MOODS = new Set([
+  'happy', 'sad', 'neutral', 'surprised', 'angry', 'fear', 'disgusted', 'devotional'
+]);
+
+function clampLimit(raw, fallback = 30) {
+  const n = parseInt(raw, 10);
+  if (!Number.isFinite(n) || n < 1) return fallback;
+  return Math.min(n, 50);
+}
+
 // Search songs with real HD streaming tracks
 async function searchSongs(req, res) {
-  const query = req.query.q || req.query.query || '';
-  const limit = parseInt(req.query.limit, 10) || 30;
+  const rawQuery = typeof req.query.q === 'string' ? req.query.q : (typeof req.query.query === 'string' ? req.query.query : '');
+  const query = rawQuery.trim().slice(0, 100);
+  const limit = clampLimit(req.query.limit, 30);
 
-  if (!query.trim()) {
+  if (!query) {
     const songs = await getExploreTracks('trending', limit);
     return res.json({ success: true, count: songs.length, songs });
   }
@@ -19,21 +30,21 @@ async function searchSongs(req, res) {
     const results = await searchMusic(query, limit);
     return res.json({ success: true, count: results.length, query, songs: results });
   } catch (err) {
-    console.error('Search error:', err);
+    console.error('Search error:', err.message);
     return res.status(500).json({ success: false, message: 'Search failed.' });
   }
 }
 
 // Explore by artist or trending category
 async function exploreCategory(req, res) {
-  const category = req.query.category || 'trending';
-  const limit = parseInt(req.query.limit, 10) || 30;
+  const category = typeof req.query.category === 'string' ? req.query.category.trim().slice(0, 50) : 'trending';
+  const limit = clampLimit(req.query.limit, 30);
 
   try {
     const songs = await getExploreTracks(category, limit);
     return res.json({ success: true, category, count: songs.length, songs });
   } catch (err) {
-    console.error('Explore error:', err);
+    console.error('Explore error:', err.message);
     return res.status(500).json({ success: false, message: 'Explore failed.' });
   }
 }
@@ -50,7 +61,8 @@ async function getAllSongs(req, res) {
 
 // Get songs matching a specific mood (live API powered)
 async function getByMood(req, res) {
-  const mood = req.params.mood || 'neutral';
+  const rawMood = typeof req.params.mood === 'string' ? req.params.mood.toLowerCase().trim() : 'neutral';
+  const mood = ALLOWED_MOODS.has(rawMood) ? rawMood : 'neutral';
   try {
     const songs = await getTracksForMood(mood, 30);
     return res.json({ success: true, mood, count: songs.length, songs });
@@ -62,18 +74,25 @@ async function getByMood(req, res) {
 
 // Log an emotion detection event
 async function logEmotion(req, res) {
-  const { emotion, confidence, songTitle, artist, songId } = req.body;
-  const userId = req.user ? String(req.user._id) : 'guest';
+  const rawEmotion = typeof req.body.emotion === 'string' ? req.body.emotion.toLowerCase().trim() : 'neutral';
+  const emotion = ALLOWED_MOODS.has(rawEmotion) ? rawEmotion : 'neutral';
+  const confidence = Math.max(0, Math.min(1, Number(req.body.confidence) || 0.8));
+  const songTitle = typeof req.body.songTitle === 'string' ? req.body.songTitle.slice(0, 120) : 'None';
+  const artist = typeof req.body.artist === 'string' ? req.body.artist.slice(0, 120) : 'None';
+  const songId = typeof req.body.songId === 'string' ? req.body.songId.slice(0, 64) : 'None';
 
   try {
-    const historyItem = await HistoryRepository.logDetection({
-      userId,
-      emotion: emotion || 'neutral',
-      confidence: confidence || 0.8,
-      songTitle,
-      artist,
-      songId
-    });
+    // Only persist history for authenticated users (prevents shared guest history leakage)
+    const historyItem = req.user
+      ? await HistoryRepository.logDetection({
+          userId: String(req.user._id),
+          emotion,
+          confidence,
+          songTitle,
+          artist,
+          songId
+        })
+      : null;
 
     // Run AI commentary and mood track search in parallel for sub-300ms response
     const [commentary, recommendedSongs] = await Promise.all([
@@ -94,20 +113,23 @@ async function logEmotion(req, res) {
       recommendedSongs
     });
   } catch (err) {
-    console.error("Log emotion error:", err);
+    console.error("Log emotion error:", err.message);
     return res.status(500).json({ success: false, message: 'Failed to log emotion.' });
   }
 }
 
-// Get mood analytics
+// Get mood analytics (scoped strictly to authenticated user)
 async function getAnalytics(req, res) {
-  const userId = req.user ? String(req.user._id) : 'guest';
+  if (!req.user) {
+    return res.json({ success: true, stats: [], recent: [] });
+  }
+  const userId = String(req.user._id);
   try {
     const stats = await HistoryRepository.getEmotionStats(userId);
     const recent = await HistoryRepository.getRecent(userId, 15);
     return res.json({ success: true, stats, recent });
   } catch (err) {
-    console.error("Analytics error:", err);
+    console.error("Analytics error:", err.message);
     return res.status(500).json({ success: false, message: 'Failed to fetch analytics.' });
   }
 }
@@ -118,18 +140,24 @@ async function toggleFavorite(req, res) {
     return res.status(401).json({ success: false, message: 'Please sign in to save favorites.' });
   }
   const { songId } = req.body;
+  if (typeof songId !== 'string' || !songId.trim() || songId.length > 100) {
+    return res.status(400).json({ success: false, message: 'Valid songId is required.' });
+  }
   try {
-    const favorites = await UserRepository.toggleFavorite(req.user._id, songId);
+    const favorites = await UserRepository.toggleFavorite(req.user._id, songId.trim());
     return res.json({ success: true, favorites });
   } catch (err) {
-    console.error("Favorite toggle error:", err);
+    console.error("Favorite toggle error:", err.message);
     return res.status(500).json({ success: false, message: 'Failed to toggle favorite.' });
   }
 }
 
-// Get user playlists
+// Get user playlists (scoped strictly to authenticated user)
 async function getPlaylists(req, res) {
-  const userId = req.user ? String(req.user._id) : 'guest';
+  if (!req.user) {
+    return res.json({ success: true, playlists: [] });
+  }
+  const userId = String(req.user._id);
   try {
     const playlists = await PlaylistRepository.getUserPlaylists(userId);
     return res.json({ success: true, playlists });
@@ -138,22 +166,25 @@ async function getPlaylists(req, res) {
   }
 }
 
-// Create custom playlist
+// Create custom playlist (requires authenticated user)
 async function createPlaylist(req, res) {
-  const userId = req.user ? String(req.user._id) : 'guest';
+  if (!req.user) {
+    return res.status(401).json({ success: false, message: 'Please sign in to create playlists.' });
+  }
+  const userId = String(req.user._id);
   const { name, description, mood, songs } = req.body;
 
-  if (!name) {
-    return res.status(400).json({ success: false, message: 'Playlist name is required.' });
+  if (typeof name !== 'string' || !name.trim() || name.trim().length > 80) {
+    return res.status(400).json({ success: false, message: 'Playlist name (1–80 chars) is required.' });
   }
 
   try {
     const pl = await PlaylistRepository.createPlaylist({
       userId,
-      name,
-      description: description || '',
-      mood: mood || 'all',
-      songs: songs || []
+      name: name.trim(),
+      description: typeof description === 'string' ? description.trim().slice(0, 240) : '',
+      mood: typeof mood === 'string' && ALLOWED_MOODS.has(mood) ? mood : 'all',
+      songs: Array.isArray(songs) ? songs.slice(0, 100) : []
     });
     return res.json({ success: true, playlist: pl });
   } catch (err) {

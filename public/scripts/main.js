@@ -83,6 +83,28 @@ document.addEventListener("DOMContentLoaded", () => {
   const navFavorites      = document.getElementById("navFavorites");
   const navDiscover       = document.getElementById("navDiscover");
   const navCamera         = document.getElementById("navCamera");
+  const btnMobileMenu     = document.getElementById("btnMobileMenu");
+  const sidebarEl         = document.querySelector(".sidebar");
+  const sidebarBackdrop   = document.getElementById("sidebarBackdrop");
+
+  function closeMobileSidebar() {
+    sidebarEl?.classList.remove("mobile-open");
+    sidebarBackdrop?.classList.remove("active");
+  }
+
+  if (btnMobileMenu && sidebarEl) {
+    btnMobileMenu.addEventListener("click", () => {
+      const opening = !sidebarEl.classList.contains("mobile-open");
+      sidebarEl.classList.toggle("mobile-open", opening);
+      sidebarBackdrop?.classList.toggle("active", opening);
+    });
+  }
+  if (sidebarBackdrop) {
+    sidebarBackdrop.addEventListener("click", closeMobileSidebar);
+  }
+  document.querySelectorAll(".sidebar .nav-item, .sidebar .sidebar-mood-btn").forEach((el) => {
+    el.addEventListener("click", closeMobileSidebar);
+  });
 
   // ── FACE DETECTOR ──────────────────────────────────────────────────────────
   const detector = new FaceExpressionDetector({
