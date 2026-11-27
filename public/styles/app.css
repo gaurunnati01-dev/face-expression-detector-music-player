@@ -1550,6 +1550,19 @@ input:checked + .switch-track:after {
 
 /* Responsive: Tablets & Small Laptops (<= 960px) */
 @media (max-width: 960px) {
+  html,
+  body {
+    height: 100dvh;
+    overflow: hidden;
+  }
+  .app-layout {
+    height: 100dvh;
+    overflow: hidden;
+  }
+  .main-content {
+    height: 100dvh;
+    overflow: hidden;
+  }
   .btn-mobile-menu {
     display: inline-flex;
   }
@@ -1570,14 +1583,35 @@ input:checked + .switch-track:after {
     transform: translateX(0);
   }
   .navbar {
-    padding: 12px 16px;
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: 60px;
+    padding: 0 16px;
     gap: 10px;
+    z-index: 90;
+    background: rgba(13, 17, 26, 0.92);
+    backdrop-filter: blur(20px);
   }
   .switch-title {
     display: none;
   }
   .scroll-body {
-    padding: 16px 16px 110px;
+    flex: 1;
+    height: 100%;
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+    overscroll-behavior-y: contain;
+    padding: 76px 16px 115px;
+  }
+  .player-bottom-bar {
+    position: fixed;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    width: 100%;
+    z-index: 90;
   }
   .camera-card-body {
     grid-template-columns: 1fr;
@@ -1619,7 +1653,8 @@ input:checked + .switch-track:after {
 /* Responsive: Mobile Phones (<= 600px) */
 @media (max-width: 600px) {
   .navbar {
-    padding: 10px 12px;
+    height: 56px;
+    padding: 0 12px;
   }
   .navbar-left {
     gap: 8px;
@@ -1642,7 +1677,7 @@ input:checked + .switch-track:after {
     padding: 8px 10px;
   }
   .scroll-body {
-    padding: 12px 12px 132px;
+    padding: 70px 12px 148px;
   }
   .hero-cover-container {
     width: 140px;
